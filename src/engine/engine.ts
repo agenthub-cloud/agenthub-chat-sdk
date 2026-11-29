@@ -151,6 +151,8 @@ export function createChatEngine(client: ChatEngineClient, options: ChatEngineOp
     turn.skillIds = Array.isArray(payload?.skillIds) ? [...payload.skillIds] : []
     turn.runStatus = 'QUEUED'
     setStatus(state, 'streaming')
+    // 立即推送乐观轮到 UI,不必等 POST /ai/chat/run 返回才渲染用户气泡(否则发送后先白顿一拍再突兀弹出)
+    notify()
 
     // 新会话的第一轮：declare 还发不出去（服务端要求会话已存在），
     // 而这一轮就在落库的同一次调用里装配。清单捎在这里，服务端会在装配前写进会话行。
@@ -339,6 +341,10 @@ export function createChatEngine(client: ChatEngineClient, options: ChatEngineOp
     if (index >= 0) {
       const existing = state.turns[index]
       if (existing) {
+        if (!turn.clientKey && existing.clientKey) turn.clientKey = existing.clientKey
+        if (turn.userMsg && !turn.userMsg.createTime && existing.userMsg?.createTime) {
+          turn.userMsg.createTime = existing.userMsg.createTime
+        }
         if ((!turn.workspaceChanges || !turn.workspaceChanges.length) && existing.workspaceChanges?.length) {
           turn.workspaceChanges = existing.workspaceChanges
           turn.workspaceChangesTruncated = existing.workspaceChangesTruncated
@@ -402,7 +408,11 @@ export function createChatEngine(client: ChatEngineClient, options: ChatEngineOp
 
     const run = runState?.run || state.activeRun
     const restored = turnFromRunState(runState, run)
+    const prevClientKey = turn.clientKey
+    const prevCreateTime = turn.userMsg?.createTime
     Object.assign(turn, restored)
+    if (prevClientKey && !turn.clientKey) turn.clientKey = prevClientKey
+    if (prevCreateTime && turn.userMsg && !turn.userMsg.createTime) turn.userMsg.createTime = prevCreateTime
     setActiveRun(state, { ...state.activeRun, ...run })
     if (isTerminalRunStatus(run.status)) {
       await handleRunSnapshot(runId, turn, runState)
@@ -453,7 +463,11 @@ export function createChatEngine(client: ChatEngineClient, options: ChatEngineOp
     }
     if (runState) {
       const restored = turnFromRunState(runState, runState.run || run)
+      const prevClientKey = turn.clientKey
+      const prevCreateTime = turn.userMsg?.createTime
       Object.assign(turn, restored)
+      if (prevClientKey && !turn.clientKey) turn.clientKey = prevClientKey
+      if (prevCreateTime && turn.userMsg && !turn.userMsg.createTime) turn.userMsg.createTime = prevCreateTime
       run = runState.run || run
     }
     if (run.status === 'SUCCEEDED') {

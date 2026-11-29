@@ -30,8 +30,8 @@ export interface ChatMessage {
   /** '0' 成功 / '1' 失败 */
   toolSuccess?: string
   tokens?: number
-  /** 时间戳(ms) */
-  createTime?: number
+  /** 时间戳(ms 或 ISO/后端日期字符串) */
+  createTime?: string | number
   /** 前端标记,流式中 */
   streaming?: boolean
 }

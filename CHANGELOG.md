@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- `newTurn` 生成稳定的 `clientKey` 与初始 `userMsg.createTime`，并在 `replaceRunTurn` / 断线恢复 / 快照合并中保留，避免发送拿到 `runId` 后触发组件重建与时间戳闪动。
+- `engine.send` 在推入乐观轮后立即 `notify()`，消除发出消息后的首帧空等。
+- 放宽 `ChatMessage.createTime` 类型为 `string | number`，与后端实际返回格式对齐。
+
 ## 0.2.1
 
 - 补齐 `ai.run.media.gated` 的 v1 → legacy 事件映射，避免标准事件覆盖后被客户端忽略。

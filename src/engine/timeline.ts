@@ -128,6 +128,8 @@ export interface SpecialEventSummary {
  * 因 userMsg 的 sessionId 不强制必填而无法直接 extends,Task 9 的实时/历史路径统一用本类型)。
  */
 export interface TimelineTurn {
+  /** 前端稳定渲染键:乐观发送拿到 runId 或快照替换时保持不变,避免 Vue 销毁重建消息 DOM 导致闪跳 */
+  clientKey?: string
   /** 用户消息(无 USER 行的残轮为 null) */
   userMsg: TimelineMessage | null
   /** 助手过程(思考/工具/子agent/文本) */
@@ -449,9 +451,16 @@ export function collectKbCitations(steps?: TimelineStep[] | null): KbHit[] {
   return collectKbCitationState(steps).hits
 }
 
+let turnClientKeySeq = 0
+
 export function newTurn(userText: string, attachments?: TimelineAttachments | null): TimelineTurn {
   return {
-    userMsg: { messageType: 'USER', content: userText },
+    clientKey: `turn-${++turnClientKeySeq}-${Date.now()}`,
+    userMsg: {
+      messageType: 'USER',
+      content: userText,
+      createTime: new Date().toISOString()
+    },
     steps: [],
     completed: false,
     usage: null,

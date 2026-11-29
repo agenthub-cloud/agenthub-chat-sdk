@@ -127,12 +127,16 @@ describe('buildTurns', () => {
     })
   })
 
-  it('newTurn 造空轮(带附件)', () => {
+  it('newTurn 造空轮(带附件)且自带稳定 clientKey 与时间戳', () => {
     const turn = newTurn('问一句', [{ name: 'a.txt' }])
+    const turn2 = newTurn('再问一句', null)
     expect(turn).toMatchObject({ completed: false, usage: null })
-    expect(turn.userMsg).toMatchObject({ messageType: 'USER', content: '问一句' })
+    expect(turn.clientKey).toEqual(expect.stringMatching(/^turn-\d+-\d+$/))
+    expect(turn2.clientKey).not.toBe(turn.clientKey)
+    expect(turn.userMsg).toMatchObject({ messageType: 'USER', content: '问一句', createTime: expect.any(String) })
+    expect(Number.isNaN(Date.parse(String(turn.userMsg!.createTime!)))).toBe(false)
     expect(turn.attachments).toEqual([{ name: 'a.txt' }])
-    expect(newTurn('无附件', null).attachments).toBeNull()
+    expect(turn2.attachments).toBeNull()
   })
 
   it('历史版 terminalRunLabelForHistory 与运行时 terminalRunLabel 口径并存不混淆', () => {

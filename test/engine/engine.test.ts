@@ -140,6 +140,49 @@ describe('createChatEngine', () => {
     expect(engine.state.turns[0].skillIds).toEqual([9])
   })
 
+  it('send 发出前立即推送乐观轮(首帧可见),createChatRun 返回与 resume 替换均保持 clientKey 和时间戳', async () => {
+    const client = makeClient()
+    let resolveRun!: (v: any) => void
+    client.rest.createChatRun = vi.fn(() => new Promise(resolve => { resolveRun = resolve }))
+    client.rest.getChatRunState = vi.fn(async () => ({
+      data: {
+        run: { runId: 'r1', status: 'RUNNING' },
+        snapshotSeq: 2,
+        steps: [],
+        userMessage: { messageType: 'USER', content: 'hi', runId: 'r1' }
+      }
+    }))
+
+    const engine = createChatEngine(client, {})
+    const seen: Array<{ count: number; loading: boolean; clientKey?: string; createTime?: string | number; runId?: string | null }> = []
+    engine.subscribe(s => {
+      const t = s.turns[0]
+      seen.push({ count: s.turns.length, loading: s.loading, clientKey: t?.clientKey, createTime: t?.userMsg?.createTime, runId: t?.runId ?? null })
+    })
+
+    const sendPromise = engine.send('hi', { sessionId: 's1' })
+    // createChatRun 尚未返回时,订阅者已收到乐观轮(防发送后首帧空等/跳动)
+    expect(seen.length).toBeGreaterThanOrEqual(1)
+    expect(seen[0]).toMatchObject({ count: 1, loading: true, runId: null })
+    const initialKey = seen[0].clientKey
+    const initialTime = seen[0].createTime
+    expect(initialKey).toBeTruthy()
+    expect(initialTime).toBeTruthy()
+
+    resolveRun({ data: { runId: 'r1', status: 'QUEUED' } })
+    await sendPromise
+
+    // runId 补齐后 clientKey 与时间戳保持不变
+    expect(engine.state.turns[0].runId).toBe('r1')
+    expect(engine.state.turns[0].clientKey).toBe(initialKey)
+    expect(engine.state.turns[0].userMsg?.createTime).toBe(initialTime)
+
+    // resume 替换轮次(后端快照未带 createTime 时)依然保留原 clientKey 与 createTime
+    await engine.resume({ runId: 'r1', status: 'RUNNING' })
+    expect(engine.state.turns[0].clientKey).toBe(initialKey)
+    expect(engine.state.turns[0].userMsg?.createTime).toBe(initialTime)
+  })
+
   it('subscribe 机制:状态变更推送快照,终态后 activeRunId 清空', async () => {
     const client = makeClient()
     const engine = createChatEngine(client, {})
